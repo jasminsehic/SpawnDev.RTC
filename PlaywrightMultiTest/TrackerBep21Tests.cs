@@ -165,6 +165,28 @@ public class TrackerBep21Tests
         Assert.That(stats.Any(s => s.Downloaders == 1), Is.True);
     }
 
+    [Test]
+    public async Task Disconnect_RemovesPeerStateFromEveryRoom()
+    {
+        await using var host = await TrackerHost.StartAsync();
+        var peer = await host.ConnectAsync();
+
+        await host.AnnounceAsync(peer, RoomA, "aaaaaaaaaaaaaaaaaaaa", "completed", 0);
+        await host.AnnounceAsync(peer, RoomB, "aaaaaaaaaaaaaaaaaaaa", "paused", 17);
+        Assert.That(host.Server.Rooms[RoomA].SeederCount, Is.EqualTo(1));
+        Assert.That(host.Server.Rooms[RoomB].PartialSeedCount, Is.EqualTo(1));
+
+        await peer.CloseAsync(WebSocketCloseStatus.NormalClosure, "test disconnect",
+            CancellationToken.None);
+
+        for (int i = 0; i < 50 && host.Server.Rooms.Count != 0; i++)
+            await Task.Delay(100);
+
+        Assert.That(host.Server.Rooms, Is.Empty,
+            "Disconnect must remove the peer and its per-room state from every room");
+        peer.Dispose();
+    }
+
     private static void CheckCounts(JsonElement e, int complete, int incomplete, int downloaders)
     {
         Assert.That(e.GetProperty("complete").GetInt32(), Is.EqualTo(complete), "complete");

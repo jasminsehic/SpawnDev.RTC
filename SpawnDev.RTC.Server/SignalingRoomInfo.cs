@@ -26,6 +26,9 @@ public sealed class SignalingRoomInfo
     /// <summary>Current leech count, including BEP 21 partial seeds.</summary>
     public int LeechCount => Peers.Values.Count(p => !p.IsSeeder);
 
+    /// <summary>Current partial-seed count.</summary>
+    public int PartialSeedCount => Peers.Values.Count(p => p.IsPartialSeed);
+
     /// <summary>Current active downloader count, excluding paused partial seeds.</summary>
     public int DownloaderCount => Peers.Values.Count(p => !p.IsSeeder && !p.IsPartialSeed);
 

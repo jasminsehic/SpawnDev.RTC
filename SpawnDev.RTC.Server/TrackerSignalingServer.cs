@@ -380,9 +380,11 @@ public sealed class TrackerSignalingServer
         }
         else
         {
+            var previousState = new TrackerPeerState(peer.IsSeeder, peer.IsPartialSeed);
+            var nextState = TrackerPeerState.FromAnnounce(msg.Event, msg.Left, previousState);
+            peer.IsPartialSeed = nextState.IsPartialSeed;
+            peer.IsSeeder = nextState.IsSeeder;
             room.Peers[peer.PeerId] = peer;
-            peer.IsPartialSeed = msg.Event == "paused";
-            peer.IsSeeder = !peer.IsPartialSeed && (msg.Event == "completed" || msg.Left == 0);
         }
 
         // Janitor: drop peers that have gone silent (stale LastAnnounce, or a socket no longer Open)

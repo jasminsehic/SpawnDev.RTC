@@ -37,6 +37,9 @@ public sealed class SignalingPeer
     /// </summary>
     public bool IsSeeder { get; internal set; }
 
+    /// <summary>True when the peer has useful pieces but has paused downloading (BEP 21).</summary>
+    public bool IsPartialSeed { get; internal set; }
+
     /// <summary>
     /// UTC timestamp of this peer's most recent announce (updated every announce). Drives offer-relay
     /// ordering - offers prefer the most-recently-heard-from peers, which are provably alive (they just

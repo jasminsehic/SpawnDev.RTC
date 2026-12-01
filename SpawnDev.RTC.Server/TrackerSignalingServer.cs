@@ -381,8 +381,8 @@ public sealed class TrackerSignalingServer
         else
         {
             room.Peers[peer.PeerId] = peer;
-            if (msg.Event == "completed" || msg.Left == 0)
-                peer.IsSeeder = true;
+            peer.IsPartialSeed = msg.Event == "paused";
+            peer.IsSeeder = !peer.IsPartialSeed && (msg.Event == "completed" || msg.Left == 0);
         }
 
         // Janitor: drop peers that have gone silent (stale LastAnnounce, or a socket no longer Open)
@@ -403,6 +403,7 @@ public sealed class TrackerSignalingServer
             Interval = _options.AnnounceIntervalSeconds,
             Complete = room.SeederCount,
             Incomplete = room.LeechCount,
+            Downloaders = room.DownloaderCount,
             Peers = null,
         });
         Diag($"[{peer.ConnId}] announce response built ({response.Length} chars), sending...");

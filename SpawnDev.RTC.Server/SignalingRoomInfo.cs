@@ -23,8 +23,11 @@ public sealed class SignalingRoomInfo
     /// <summary>Current seeder count (peers with <see cref="SignalingPeer.IsSeeder"/>).</summary>
     public int SeederCount => Peers.Values.Count(p => p.IsSeeder);
 
-    /// <summary>Current leech count (peers that have not reported completed).</summary>
+    /// <summary>Current leech count, including BEP 21 partial seeds.</summary>
     public int LeechCount => Peers.Values.Count(p => !p.IsSeeder);
+
+    /// <summary>Current active downloader count, excluding paused partial seeds.</summary>
+    public int DownloaderCount => Peers.Values.Count(p => !p.IsSeeder && !p.IsPartialSeed);
 
     internal SignalingRoomInfo(string roomKey)
     {

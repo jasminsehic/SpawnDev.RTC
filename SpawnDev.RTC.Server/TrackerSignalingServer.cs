@@ -175,8 +175,10 @@ public sealed class TrackerSignalingServer
         finally
         {
             foreach (var room in _rooms.Values)
+            {
                 room.Peers.TryRemove(peer.PeerId, out _);
-            peer.RoomStates.TryRemove(room.RoomKey, out _);
+                peer.RoomStates.TryRemove(room.RoomKey, out _);
+            }
             foreach (var kvp in _rooms.Where(r => r.Value.Peers.IsEmpty).ToArray())
                 _rooms.TryRemove(kvp.Key, out _);
         }
@@ -378,6 +380,7 @@ public sealed class TrackerSignalingServer
         if (msg.Event == "stopped")
         {
             room.Peers.TryRemove(peer.PeerId, out _);
+            peer.RoomStates.TryRemove(room.RoomKey, out _);
         }
         else
         {

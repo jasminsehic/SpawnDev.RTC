@@ -176,6 +176,7 @@ public sealed class TrackerSignalingServer
         {
             foreach (var room in _rooms.Values)
                 room.Peers.TryRemove(peer.PeerId, out _);
+            peer.RoomStates.TryRemove(room.RoomKey, out _);
             foreach (var kvp in _rooms.Where(r => r.Value.Peers.IsEmpty).ToArray())
                 _rooms.TryRemove(kvp.Key, out _);
         }
@@ -380,9 +381,9 @@ public sealed class TrackerSignalingServer
         }
         else
         {
-            var previousState = new TrackerPeerState(peer.IsSeeder, peer.IsPartialSeed);
+            peer.RoomStates.TryGetValue(room.RoomKey, out var previousState);
             var nextState = TrackerPeerState.FromAnnounce(msg.Event, msg.Left, previousState);
-            peer.IsPartialSeed = nextState.IsPartialSeed;
+            peer.RoomStates[room.RoomKey] = nextState;
             peer.IsSeeder = nextState.IsSeeder;
             room.Peers[peer.PeerId] = peer;
         }
@@ -501,7 +502,8 @@ public sealed class TrackerSignalingServer
             if (p.LastAnnounce >= cutoff && p.WebSocket.State == WebSocketState.Open) continue;
             if (room.Peers.TryRemove(kvp.Key, out _))
             {
-                try { p.WebSocket.Abort(); } catch { /* already gone */ }
+                p.RoomStates.TryRemove(room.RoomKey, out _);
+                try { p.WebSocket.Abort(); catch { /* already gone */ }
                 Diag($"evicted stale peer {p.PeerId} lastAnnounce={p.LastAnnounce:HH:mm:ss} state={p.WebSocket.State}");
             }
         }

@@ -188,6 +188,21 @@ public class TrackerBep21Tests
     }
 
     [Test]
+    public async Task StoppedLastPeer_RemovesEmptyRoom()
+    {
+        await using var host = await TrackerHost.StartAsync();
+        using var peer = await host.ConnectAsync();
+
+        await host.AnnounceAsync(peer, RoomA, "aaaaaaaaaaaaaaaaaaaa", "started", 100);
+        Assert.That(host.Server.Rooms.ContainsKey(RoomA), Is.True);
+
+        var stopped = await host.AnnounceAsync(peer, RoomA, "aaaaaaaaaaaaaaaaaaaa", "stopped", 100);
+        CheckCounts(stopped, complete: 0, incomplete: 0, downloaders: 0);
+        Assert.That(host.Server.Rooms.ContainsKey(RoomA), Is.False,
+            "A stopped final peer must release its now-empty room");
+    }
+
+    [Test]
     public async Task Disconnect_RemovesPeerStateFromEveryAnnouncedRoom()
     {
         await using var host = await TrackerHost.StartAsync();

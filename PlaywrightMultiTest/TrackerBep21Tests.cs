@@ -188,6 +188,37 @@ public class TrackerBep21Tests
     }
 
     [Test]
+    public async Task RtcSignalingClient_DoesNotRejoinAfterStoppedAnnounce()
+    {
+        await using var host = await TrackerHost.StartAsync(intervalSeconds: 1);
+        var room = RoomKey.FromBytes(Encoding.ASCII.GetBytes(RoomA));
+        await using var client = new TrackerSignalingClient(host.Endpoint.ToString(),
+            Enumerable.Repeat((byte)'s', 20).ToArray());
+
+        for (int i = 0; i < 50 && !client.IsConnected; i++)
+            await Task.Delay(100);
+        Assert.That(client.IsConnected, Is.True, "RTC signaling socket did not connect");
+
+        await client.AnnounceAsync(room, new AnnounceOptions { Left = 100, NumWant = 0 });
+        for (int i = 0; i < 50 && !host.Server.Rooms.ContainsKey(RoomA); i++)
+            await Task.Delay(100);
+        Assert.That(host.Server.Rooms.ContainsKey(RoomA), Is.True);
+
+        await client.AnnounceAsync(room, new AnnounceOptions
+        {
+            Event = "stopped", Left = 100, NumWant = 0
+        });
+        for (int i = 0; i < 50 && host.Server.Rooms.ContainsKey(RoomA); i++)
+            await Task.Delay(100);
+        Assert.That(host.Server.Rooms.ContainsKey(RoomA), Is.False);
+
+        // Wait beyond the tracker interval: a stopped room must not be
+        // silently re-added by the client's periodic announce timer.
+        await Task.Delay(2200);
+        Assert.That(host.Server.Rooms.ContainsKey(RoomA), Is.False);
+    }
+
+    [Test]
     public async Task StoppedLastPeer_RemovesEmptyRoom()
     {
         await using var host = await TrackerHost.StartAsync();

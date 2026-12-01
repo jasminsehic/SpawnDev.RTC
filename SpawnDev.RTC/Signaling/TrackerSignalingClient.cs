@@ -248,6 +248,8 @@ public sealed class TrackerSignalingClient : ISignalingClient
         {
             msg.NumWant = 0;
             await SendAsync(msg, ct).ConfigureAwait(false);
+            // A stopped room must not be reintroduced by the periodic announce timer.
+            _lastAnnounceOptions.TryRemove(infoHashBinary, out _);
         }
         else if (options.Event == "completed")
         {

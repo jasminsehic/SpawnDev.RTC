@@ -398,12 +398,9 @@ public sealed class TrackerSignalingServer
         // peer that just announced was refreshed above, so it survives.
         EvictStalePeers(room);
 
-        // Match the bittorrent-tracker JS reference (webtorrent/bittorrent-tracker
-        // server.js): the WebSocket-tracker announce response carries info_hash +
-        // interval + complete + incomplete only. NO peer list. Peer-list semantics
-        // are a TCP/UDP-tracker thing; on the WebRTC path peer discovery happens
-        // exclusively via forwarded offer/answer below. Verified against bittorrent-tracker
-        // npm package by `tracker-debug/verify-tracker-parity.mjs` 2026-04-27.
+        // WebSocket tracker announce responses carry info_hash, interval,
+        // complete and incomplete. This server also reports the BEP 21
+        // downloaders extension. Peer discovery remains offer/answer based.
         var response = BinaryJsonSerializer.Serialize(new AnnounceResponse
         {
             InfoHash = msg.InfoHash!,

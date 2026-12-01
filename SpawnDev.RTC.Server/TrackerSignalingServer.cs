@@ -180,7 +180,7 @@ public sealed class TrackerSignalingServer
                 peer.RoomStates.TryRemove(room.RoomKey, out _);
             }
             foreach (var kvp in _rooms.Where(r => r.Value.Peers.IsEmpty).ToArray())
-                _rooms.TryRemove(kvp.Key, out _);
+                RemoveRoomIfEmpty(kvp.Value);
         }
     }
 
@@ -381,6 +381,7 @@ public sealed class TrackerSignalingServer
         {
             room.Peers.TryRemove(peer.PeerId, out _);
             peer.RoomStates.TryRemove(room.RoomKey, out _);
+            RemoveRoomIfEmpty(room);
         }
         else
         {
@@ -510,6 +511,14 @@ public sealed class TrackerSignalingServer
                 Diag($"evicted stale peer {p.PeerId} lastAnnounce={p.LastAnnounce:HH:mm:ss} state={p.WebSocket.State}");
             }
         }
+        RemoveRoomIfEmpty(room);
+    }
+
+    private void RemoveRoomIfEmpty(SignalingRoomInfo room)
+    {
+        if (room.Peers.IsEmpty)
+            ((ICollection<KeyValuePair<string, SignalingRoomInfo>>)_rooms)
+                .Remove(new KeyValuePair<string, SignalingRoomInfo>(room.RoomKey, room));
     }
 
     private async Task SendTextAsync(SignalingPeer peer, string text)

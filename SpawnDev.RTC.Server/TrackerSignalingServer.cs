@@ -175,9 +175,12 @@ public sealed class TrackerSignalingServer
         finally
         {
             foreach (var room in _rooms.Values)
+            {
                 room.Peers.TryRemove(peer.PeerId, out _);
+                peer.RoomStates.TryRemove(room.RoomKey, out _);
+            }
             foreach (var kvp in _rooms.Where(r => r.Value.Peers.IsEmpty).ToArray())
-                _rooms.TryRemove(kvp.Key, out _);
+                RemoveRoomIfEmpty(kvp.Value);
         }
     }
 
@@ -377,12 +380,16 @@ public sealed class TrackerSignalingServer
         if (msg.Event == "stopped")
         {
             room.Peers.TryRemove(peer.PeerId, out _);
+            peer.RoomStates.TryRemove(room.RoomKey, out _);
+            RemoveRoomIfEmpty(room);
         }
         else
         {
+            peer.RoomStates.TryGetValue(room.RoomKey, out var previousState);
+            var nextState = TrackerPeerState.FromAnnounce(msg.Event, msg.Left, previousState);
+            peer.RoomStates[room.RoomKey] = nextState;
+            peer.IsSeeder = nextState.IsSeeder;
             room.Peers[peer.PeerId] = peer;
-            if (msg.Event == "completed" || msg.Left == 0)
-                peer.IsSeeder = true;
         }
 
         // Janitor: drop peers that have gone silent (stale LastAnnounce, or a socket no longer Open)
@@ -391,18 +398,16 @@ public sealed class TrackerSignalingServer
         // peer that just announced was refreshed above, so it survives.
         EvictStalePeers(room);
 
-        // Match the bittorrent-tracker JS reference (webtorrent/bittorrent-tracker
-        // server.js): the WebSocket-tracker announce response carries info_hash +
-        // interval + complete + incomplete only. NO peer list. Peer-list semantics
-        // are a TCP/UDP-tracker thing; on the WebRTC path peer discovery happens
-        // exclusively via forwarded offer/answer below. Verified against bittorrent-tracker
-        // npm package by `tracker-debug/verify-tracker-parity.mjs` 2026-04-27.
+        // WebSocket tracker announce responses carry info_hash, interval,
+        // complete and incomplete. This server also reports the BEP 21
+        // downloaders extension. Peer discovery remains offer/answer based.
         var response = BinaryJsonSerializer.Serialize(new AnnounceResponse
         {
             InfoHash = msg.InfoHash!,
             Interval = _options.AnnounceIntervalSeconds,
             Complete = room.SeederCount,
             Incomplete = room.LeechCount,
+            Downloaders = room.DownloaderCount,
             Peers = null,
         });
         Diag($"[{peer.ConnId}] announce response built ({response.Length} chars), sending...");
@@ -498,10 +503,19 @@ public sealed class TrackerSignalingServer
             if (p.LastAnnounce >= cutoff && p.WebSocket.State == WebSocketState.Open) continue;
             if (room.Peers.TryRemove(kvp.Key, out _))
             {
-                try { p.WebSocket.Abort(); } catch { /* already gone */ }
+                p.RoomStates.TryRemove(room.RoomKey, out _);
+                try { p.WebSocket.Abort(); catch { /* already gone */ }
                 Diag($"evicted stale peer {p.PeerId} lastAnnounce={p.LastAnnounce:HH:mm:ss} state={p.WebSocket.State}");
             }
         }
+        RemoveRoomIfEmpty(room);
+    }
+
+    private void RemoveRoomIfEmpty(SignalingRoomInfo room)
+    {
+        if (room.Peers.IsEmpty)
+            ((ICollection<KeyValuePair<string, SignalingRoomInfo>>)_rooms)
+                .Remove(new KeyValuePair<string, SignalingRoomInfo>(room.RoomKey, room));
     }
 
     private async Task SendTextAsync(SignalingPeer peer, string text)

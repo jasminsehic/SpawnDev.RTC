@@ -20,11 +20,17 @@ public sealed class SignalingRoomInfo
     /// </summary>
     public ConcurrentDictionary<string, SignalingPeer> Peers { get; } = new();
 
-    /// <summary>Current seeder count (peers with <see cref="SignalingPeer.IsSeeder"/>).</summary>
-    public int SeederCount => Peers.Values.Count(p => p.IsSeeder);
+    /// <summary>Complete seeds, computed from this room's latest peer announces.</summary>
+    public int SeederCount => Peers.Values.Count(p => p.RoomStates.TryGetValue(RoomKey, out var s) && s.IsSeeder);
 
-    /// <summary>Current leech count (peers that have not reported completed).</summary>
-    public int LeechCount => Peers.Values.Count(p => !p.IsSeeder);
+    /// <summary>Incomplete peers, including partial seeds.</summary>
+    public int LeechCount => Peers.Values.Count(p => p.RoomStates.TryGetValue(RoomKey, out var s) && !s.IsSeeder);
+
+    /// <summary>Current partial-seed count.</summary>
+    public int PartialSeedCount => Peers.Values.Count(p => p.RoomStates.TryGetValue(RoomKey, out var s) && s.IsPartialSeed);
+
+    /// <summary>Active downloaders, excluding partial seeds.</summary>
+    public int DownloaderCount => Peers.Values.Count(p => p.RoomStates.TryGetValue(RoomKey, out var s) && !s.IsSeeder && !s.IsPartialSeed);
 
     internal SignalingRoomInfo(string roomKey)
     {

@@ -6,4 +6,4 @@ namespace SpawnDev.RTC.Signaling;
 /// For non-torrent signaling consumers, treat <c>Complete + Incomplete</c> as the peer
 /// count for the room.
 /// </summary>
-public sealed record SignalingSwarmStats(int Complete, int Incomplete);
+public sealed record SignalingSwarmStats(int Complete, int Incomplete, int? Downloaders = null);

@@ -248,6 +248,8 @@ public sealed class TrackerSignalingClient : ISignalingClient
         {
             msg.NumWant = 0;
             await SendAsync(msg, ct).ConfigureAwait(false);
+            // A stopped room must not be reintroduced by the periodic announce timer.
+            _lastAnnounceOptions.TryRemove(infoHashBinary, out _);
         }
         else if (options.Event == "completed")
         {
@@ -601,7 +603,8 @@ public sealed class TrackerSignalingClient : ISignalingClient
         {
             var stats = new SignalingSwarmStats(
                 data.TryGetProperty("complete", out var cp) ? cp.GetInt32() : 0,
-                data.TryGetProperty("incomplete", out var ip) ? ip.GetInt32() : 0);
+                data.TryGetProperty("incomplete", out var ip) ? ip.GetInt32() : 0,
+                data.TryGetProperty("downloaders", out var dp) ? dp.GetInt32() : null);
             if (_roomKeys.TryGetValue(responseInfoHash, out var rk))
                 OnSwarmStats?.Invoke(rk, stats);
         }
@@ -764,7 +767,7 @@ public sealed class TrackerSignalingClient : ISignalingClient
             if (!_lastAnnounceOptions.TryGetValue(kv.Key, out var last)) continue;
             var periodic = new AnnounceOptions
             {
-                Event = null,
+                Event = last.Event == "paused" ? "paused" : null,
                 NumWant = last.NumWant,
                 Uploaded = last.Uploaded,
                 Downloaded = last.Downloaded,
